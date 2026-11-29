@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>عالم في جيبك — Pocket World</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#0e1420; font-family:'Segoe UI',Tahoma,Arial,sans-serif; color:#eaf2ff; }
+  #c { position:fixed; inset:0; display:block; touch-action:none; }
+  .hidden { display:none !important; }
+  .overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; background:radial-gradient(ellipse at center,#1a2b1e 0%,#0a0f0c 100%); z-index:30; text-align:center; padding:20px; }
+  h1.logo { font-size:clamp(32px,8vw,58px); font-weight:800; background:linear-gradient(135deg,#86efac,#34d399 55%,#38bdf8); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+  .tagline { color:#a7c4b5; margin:10px 0 4px; font-size:clamp(14px,3vw,17px); }
+  .en { color:#5c7a68; font-size:13px; letter-spacing:3px; margin-bottom:26px; direction:ltr; }
+  .btn { background:linear-gradient(135deg,#059669,#047857); color:#fff; border:none; border-radius:14px; padding:14px 42px; font-size:18px; font-weight:700; cursor:pointer; margin:6px; box-shadow:0 4px 18px rgba(5,150,105,.35); font-family:inherit; }
+  .btn.ghost { background:#16241c; box-shadow:none; border:1px solid #2d4a3a; color:#b8dcc8; }
+  .btn:active { transform:scale(.96); }
+  .help { max-width:540px; text-align:right; background:#122019; border:1px solid #2d4a3a; border-radius:16px; padding:16px 20px; margin-top:14px; line-height:1.9; font-size:14px; color:#c4e2d2; max-height:52vh; overflow-y:auto; }
+  .help b { color:#86efac; }
+  /* top bar */
+  #topbar { position:fixed; top:0; right:0; left:0; z-index:10; display:flex; align-items:center; gap:6px; padding:8px 10px; background:rgba(10,18,14,.82); border-bottom:1px solid #22352a; flex-wrap:wrap; }
+  .stat { background:#142119; border:1px solid #22352a; border-radius:9px; padding:3px 9px; font-size:13px; white-space:nowrap; }
+  #speedBtns { margin-inline-start:auto; display:flex; gap:4px; }
+  .spd { background:#142119; border:1px solid #2d4a3a; color:#b8dcc8; border-radius:9px; padding:4px 12px; font-size:14px; cursor:pointer; font-family:inherit; }
+  .spd.active { background:#059669; color:#fff; border-color:#059669; }
+  /* toolbar */
+  #toolbar { position:fixed; bottom:0; right:0; left:0; z-index:10; display:flex; gap:6px; padding:8px; background:rgba(10,18,14,.88); border-top:1px solid #22352a; overflow-x:auto; }
+  .tool { min-width:58px; border:2px solid #2d4a3a; background:#142119; color:#b8dcc8; border-radius:12px; padding:6px 4px; cursor:pointer; display:flex; flex-direction:column; align-items:center; font-family:inherit; flex-shrink:0; }
+  .tool .ic { font-size:20px; }
+  .tool .nm { font-size:10px; margin-top:2px; }
+  .tool.sel { border-color:#34d399; box-shadow:0 0 10px rgba(52,211,153,.4); }
+  .tool.raining { border-color:#38bdf8; box-shadow:0 0 10px rgba(56,189,248,.5); }
+  /* event log */
+  #log { position:fixed; top:52px; left:8px; z-index:9; width:min(250px,60vw); max-height:34vh; overflow-y:auto; display:flex; flex-direction:column-reverse; gap:4px; pointer-events:none; }
+  .logitem { background:rgba(16,26,20,.85); border:1px solid #22352a; border-radius:9px; padding:5px 10px; font-size:12px; color:#b8dcc8; animation:fadein .3s; }
+  @keyframes fadein { from { opacity:0; transform:translateY(-6px); } to { opacity:1; } }
+  #selInfo { position:fixed; top:52px; right:8px; z-index:9; background:rgba(16,26,20,.88); border:1px solid #2d4a3a; border-radius:10px; padding:6px 12px; font-size:12px; color:#b8dcc8; max-width:46vw; }
+  #newWorldBtn { position:fixed; bottom:64px; left:8px; z-index:10; background:rgba(16,26,20,.88); border:1px solid #2d4a3a; color:#b8dcc8; border-radius:10px; padding:6px 12px; font-size:12px; cursor:pointer; font-family:inherit; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="topbar" class="hidden">
+  <span class="stat">🧍 <b id="sHum">0</b></span>
+  <span class="stat">🐇 <b id="sRab">0</b></span>
+  <span class="stat">🦌 <b id="sDeer">0</b></span>
+  <span class="stat">🐺 <b id="sWolf">0</b></span>
+  <span class="stat">🌳 <b id="sTree">0</b></span>
+  <span class="stat">🪵 <b id="sWood">0</b></span>
+  <span class="stat">🍇 <b id="sFood">0</b></span>
+  <span class="stat">🏠 <b id="sHut">0</b></span>
+  <div id="speedBtns">
+    <button class="spd" id="spd0">⏸</button>
+    <button class="spd active" id="spd1">▶</button>
+    <button class="spd" id="spd3">▶▶</button>
+  </div>
+</div>
+
+<div id="log"></div>
+<div id="selInfo" class="hidden"></div>
+<button id="newWorldBtn" class="hidden">🌍 عالم جديد</button>
+
+<div id="toolbar" class="hidden">
+  <button class="tool" data-p="grass"><span class="ic">🌱</span><span class="nm">عشب</span></button>
+  <button class="tool" data-p="berry"><span class="ic">🫐</span><span class="nm">توت</span></button>
+  <button class="tool" data-p="tree"><span class="ic">🌳</span><span class="nm">شجرة</span></button>
+  <button class="tool" data-p="flower"><span class="ic">🌸</span><span class="nm">زهرة</span></button>
+  <button class="tool" data-p="cactus"><span class="ic">🌵</span><span class="nm">صبار</span></button>
+  <button class="tool" data-p="rabbit"><span class="ic">🐇</span><span class="nm">أرنب</span></button>
+  <button class="tool" data-p="deer"><span class="ic">🦌</span><span class="nm">غزال</span></button>
+  <button class="tool" data-p="wolf"><span class="ic">🐺</span><span class="nm">ذئب</span></button>
+  <button class="tool" data-p="human"><span class="ic">🧍</span><span class="nm">إنسان</span></button>
+  <button class="tool" data-p="raise"><span class="ic">⛰️</span><span class="nm">رفع أرض</span></button>
+  <button class="tool" data-p="lower"><span class="ic">🕳️</span><span class="nm">خفض أرض</span></button>
+  <button class="tool" data-p="rain"><span class="ic">🌧️</span><span class="nm">مطر</span></button>
+</div>
+
+<div id="menu" class="overlay">
+  <h1 class="logo">عالم في جيبك</h1>
+  <div class="tagline">كوّن صغير… وحياة لا تنتهي</div>
+  <div class="en">POCKET WORLD</div>
+  <button class="btn" id="playBtn">ابدأ العالم</button>
+  <button class="btn ghost" id="helpBtn">إزاي تلعب؟</button>
+  <div id="helpBox" class="help hidden">
+    <b>الفكرة:</b> عندك جزيرة صغيرة حية. أنت مش بتتحكم في الكائنات مباشرة — أنت بتوفر الظروف، وهي بتعيش وتتكاثر وتبني لوحدها.<br><br>
+    <b>🌱 ازرع:</b> عشب وتوت وأشجار عشان الأكل يتوفر.<br>
+    <b>🐇 أضف كائنات:</b> أرانب وغزلان بتاكل النباتات، ذئاب بتصطاد الأرانب. كل كائن عنده جوع وعطش.<br>
+    <b>🧍 الإنسان:</b> بيجمع التوت والخشب، وبيبني أكواخ — ومن أول كوخ تبدأ قرية تكبر لوحدها.<br>
+    <b>⛰️ شكّل الأرض:</b> ارفع جبال أو احفر بحيرات.<br>
+    <b>🌧️ المطر:</b> بيروي النباتات ويسرّع نموها.<br>
+    <b>⏯ الزمن:</b> وقّف أو سرّع من شريط فوق.<br><br>
+    <b>التحكم:</b> اسحب لتحريك الخريطة، عجلة الماوس أو القرص للتقريب، اختار قدرة من الشريط تحت ودوس على الأرض.
+  </div>
+</div>
+
+<script>
+'use strict';
+// عالم في جيبك — Pocket World: tiny living island god-game. Zero dependencies.
+
+const W = 56, H = 56, TS = 26;
+const T = { DEEP:0, WATER:1, SAND:2, GRASS:3, MOUNT:4 };
+const TILECOL = { 0:'#123a5e', 1:'#1d5c8f', 2:'#d9c58a', 3:'#4d8a3f', 4:'#8a8f96' };
+const PLANT_ICO = { grass:'🌱', berry:'🫐', tree:'🌳', flower:'🌸', cactus:'🌵' };
+const ANIMAL_DEF = {
+  rabbit:{ ico:'🐇', speed:2.2, eatsPlant:['grass'],        water:true,  mate:0.7 },
+  deer:  { ico:'🦌', speed:1.8, eatsPlant:['grass'],        water:true,  mate:0.7 },
+  wolf:  { ico:'🐺', speed:2.6, hunts:'rabbit',             water:true,  mate:0.6 },
+};
+
+let canvas, ctx, grid, plants, animals, humans, village, rain, tickCount, speed, cam, selPower, log_, milestones, started=false;
+
+function rnd(a,b){ return a + Math.random()*(b-a); }
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+function dist(ax,ay,bx,by){ return Math.hypot(ax-bx, ay-by); }
+
+// ---------- world gen ----------
+function noise(x,y){ // cheap value noise
+  const s = Math.sin(x*12.9898 + y*78.233) * 43758.5453;
+  return s - Math.floor(s);
+}
+function smoothNoise(x,y){
+  const xi=Math.floor(x), yi=Math.floor(y), xf=x-xi, yf=y-yi;
+  const a=noise(xi,yi), b=noise(xi+1,yi), c=noise(xi,yi+1), d=noise(xi+1,yi+1);
+  const u=xf*xf*(3-2*xf), v=yf*yf*(3-2*yf);
+  return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;
+}
+function fbm(x,y){ return smoothNoise(x,y)*0.6 + smoothNoise(x*2.3,y*2.3)*0.3 + smoothNoise(x*5.1,y*5.1)*0.1; }
+
+function genWorld(){
+  grid = []; plants = new Map(); animals = []; humans = [];
+  village = { found:false, cx:0, cy:0, wood:0, food:0, huts:[] };
+  rain = 0; tickCount = 0; log_ = []; milestones = {};
+  for (let y=0;y<H;y++){ grid.push([]); for (let x=0;x<W;x++){
+    const dx=(x-W/2)/(W/2), dy=(y-H/2)/(H/2);
+    let h = 1 - Math.sqrt(dx*dx+dy*dy)*1.15 + (fbm(x/9,y/9)-0.5)*0.55;
+    let t = h<0.18?T.DEEP : h<0.30?T.WATER : h<0.38?T.SAND : h>0.88?T.MOUNT : T.GRASS;
+    grid[y].push({ t, m: t===T.GRASS? rnd(0.3,0.7) : 0 });
+  }}
+  // starter plants
+  let placed=0;
+  while (placed<40){
+    const x=Math.floor(rnd(4,W-4)), y=Math.floor(rnd(4,H-4));
+    const tt = grid[y][x].t;
+    if (tt===T.GRASS && !plants.has(y*W+x)){
+      const r=Math.random();
+      addPlant(x,y, r<0.35?'grass' : r<0.65?'tree' : r<0.88?'berry' : 'flower', true);
+      placed++;
+    }
+  }
+  // guaranteed lake near center with a sand shore
+  const lx=W/2+Math.floor(rnd(-6,6)), ly=H/2+Math.floor(rnd(-6,6));
+  for (let y=ly-5;y<=ly+5;y++) for (let x=lx-5;x<=lx+5;x++){
+    if (x<1||y<1||x>=W-1||y>=H-1) continue;
+    const d=dist(x,y,lx,ly);
+    if (d<3.2) grid[y][x].t=T.WATER;
+    else if (d<4.6 && grid[y][x].t!==T.WATER && grid[y][x].t!==T.DEEP) grid[y][x].t=T.SAND;
+    if (grid[y][x].t===T.WATER||grid[y][x].t===T.SAND) plants.delete(y*W+x);
+  }
+  // groundwater: tiles near water stay moist forever
+  for (let y=0;y<H;y++) for (let x=0;x<W;x++){
+    const t=grid[y][x];
+    if (t.t!==T.GRASS){ t.mb=0; continue; }
+    let bd=99;
+    for (let yy=Math.max(0,y-10);yy<Math.min(H,y+11);yy++)
+    for (let xx=Math.max(0,x-10);xx<Math.min(W,x+11);xx++){
+      if (grid[yy][xx].t===T.WATER||grid[yy][xx].t===T.DEEP){ const d=dist(x,y,xx,yy); if(d<bd)bd=d; }
+    }
+    t.mb = clamp(0.7 - bd*0.06, 0.12, 0.7);
+    t.m = Math.max(t.m, t.mb);
+  }
+  // starter animals + 2 humans near lake/grass
+  for (let i=0;i<8;i++) spawnAnimal('rabbit');
+  for (let i=0;i<4;i++) spawnAnimal('deer');
+  spawnHuman(); spawnHuman(); spawnHuman();
+}
+
+function addPlant(x,y,type,mature){
+  if (grid[y][x].t!==T.GRASS && !(type==='cactus'&&grid[y][x].t===T.SAND)) return false;
+  const k=y*W+x; if (plants.has(k)) return false;
+  plants.set(k,{x,y,type,g: mature?rnd(0.7,1):0.1, food: type==='berry'?6 : type==='grass'?3 : 0});
+  return true;
+}
+
+function randLandTile(){
+  for (let i=0;i<200;i++){
+    const x=Math.floor(rnd(2,W-2)), y=Math.floor(rnd(2,H-2));
+    if (grid[y][x].t===T.GRASS) return {x,y};
+  }
+  return {x:W/2|0, y:H/2|0};
+}
+function spawnAnimal(kind){
+  const p=randLandTile();
+  animals.push({kind, x:p.x+0.5, y:p.y+0.5, sat:rnd(60,90), th:rnd(20,60), age:0, cd:0, tx:p.x, ty:p.y, state:'wander'});
+}
+function spawnHuman(x,y){
+  let p = x!==undefined ? {x,y} : randLandTile();
+  const hu={x:p.x+0.5,y:p.y+0.5,sat:rnd(70,95),th:30,carry:0,carryT:null,task:'gather',tx:p.x,ty:p.y,cd:0};
+  humans.push(hu);
+  if (!village.found){ village.found=true; village.cx=p.x; village.cy=p.y; log('🧍 أول البشر وصلوا للجزيرة!');
+    // settlers plant berry bushes around their camp
+    let bp=0, tries=0;
+    while (bp<4 && tries<60){ tries++;
+      const bx=p.x+Math.floor(rnd(-3,4)), by=p.y+Math.floor(rnd(-3,4));
+      if (bx>=0&&by>=0&&bx<W&&by<H&&grid[by][bx].t===T.GRASS&&!plants.has(by*W+bx)){ addPlant(bx,by,'berry',true); bp++; }
+    }
+  }
+  return hu;
+}
+
+// ---------- helpers ----------
+function walkable(x,y){
+  if (x<0||y<0||x>=W||y>=H) return false;
+  const t=grid[Math.floor(y)][Math.floor(x)].t;
+  return t!==T.WATER && t!==T.DEEP && t!==T.MOUNT;
+}
+function nearTile(x,y,type){ // find nearest tile of given type
+  let best=null,bd=1e9;
+  const R=24, x0=Math.floor(x), y0=Math.floor(y);
+  for (let yy=Math.max(0,y0-R); yy<Math.min(H,y0+R); yy++)
+  for (let xx=Math.max(0,x0-R); xx<Math.min(W,x0+R); xx++){
+    if (grid[yy][xx].t===type){ const d=dist(x,y,xx+0.5,yy+0.5); if(d<bd){bd=d;best={x:xx+0.5,y:yy+0.5};} }
+  }
+  return best;
+}
+function nearPlant(x,y,types){
+  let best=null,bd=1e9;
+  for (const p of plants.values()){
+    if (!types.includes(p.type) || p.g<0.6 || p.food<=0) continue;
+    const d=dist(x,y,p.x+0.5,p.y+0.5); if(d<bd&&d<28){bd=d;best=p;}
+  }
+  return best;
+}
+function nearTree(x,y){
+  let best=null,bd=1e9;
+  for (const p of plants.values()){
+    if (p.type!=='tree'||p.g<0.8) continue;
+    const d=dist(x,y,p.x+0.5,p.y+0.5); if(d<bd&&d<30){bd=d;best=p;}
+  }
+  return best;
+}
+function moveToward(e,sp){
+  const dx=e.tx-e.x, dy=e.ty-e.y, d=Math.hypot(dx,dy);
+  if (d<0.2) return true;
+  const nx=e.x+dx/d*sp*0.12, ny=e.y+dy/d*sp*0.12;
+  if (walkable(nx,e.y)) e.x=nx;
+  if (walkable(e.x,ny)) e.y=ny;
+  return d<0.4;
+}
+function wander(e){
+  if (Math.random()<0.05 || dist(e.x,e.y,e.tx,e.ty)<0.5){
+    for (let i=0;i<10;i++){
+      const nx=e.x+rnd(-6,6), ny=e.y+rnd(-6,6);
+      if (walkable(nx,ny)){ e.tx=nx; e.ty=ny; break; }
+    }
+  }
+}
+
+// ---------- simulation ----------
+function simTick(){
+  tickCount++;
+  const raining = rain>0; if (raining) rain--;
+
+  // tiles + plants
+  if (tickCount%3===0){
+    for (const row of grid) for (const t of row){
+      if (t.t===T.GRASS) t.m = clamp(Math.max(t.mb||0, t.m + (raining?0.06:-0.002)), 0, 1);
+    }
+  }
+  if (tickCount%5===0){
+    for (const p of [...plants.values()]){
+      const t=grid[p.y][p.x];
+      const wet = t.m>0.15 || raining || p.type==='cactus';
+      if (wet) p.g=clamp(p.g+0.08,0,1);
+      if (p.type==='berry' && p.food<8 && p.g>0.6 && Math.random()<0.5) p.food++;
+      if (p.type==='grass' && p.g>0.5 && p.food<3 && Math.random()<0.5) p.food++;
+      if (p.type==='grass' && p.g>0.8 && Math.random()<0.12){ // spread
+        const nx=p.x+Math.floor(rnd(-1,2)), ny=p.y+Math.floor(rnd(-1,2));
+        if (nx>=0&&ny>=0&&nx<W&&ny<H&&grid[ny][nx].t===T.GRASS&&!plants.has(ny*W+nx)&&Math.random()<0.5)
+          addPlant(nx,ny,'grass');
+      }
+    }
+  }
+
+  // animals
+  for (let i=animals.length-1;i>=0;i--){
+    const a=animals[i], def=ANIMAL_DEF[a.kind];
+    a.sat-=0.13; a.th+=0.11; a.age+=0.01; a.cd=Math.max(0,a.cd-1);
+    if (a.sat<=0){ animals.splice(i,1); continue; }
+    // pick behavior
+    if (def.hunts){
+      // wolf hunts rabbits
+      if (a.sat<75){
+        let prey=null,bd=1e9;
+        for (const r of animals){ if(r.kind!=='rabbit')continue; const d=dist(a.x,a.y,r.x,r.y); if(d<bd&&d<14){bd=d;prey=r;} }
+        if (prey){ a.tx=prey.x; a.ty=prey.y; a.state='hunt';
+          if (bd<0.6){ a.sat=clamp(a.sat+55,0,100); animals.splice(animals.indexOf(prey),1); if (animals.indexOf(a)<i)i--; continue; }
+          moveToward(a,def.speed); continue;
+        }
+      }
+    }
+    if (a.sat<55){
+      const p=nearPlant(a.x,a.y,def.eatsPlant);
+      if (p){ a.tx=p.x+0.5; a.ty=p.y+0.5;
+        if (dist(a.x,a.y,p.x+0.5,p.y+0.5)<0.8){
+          a.sat=clamp(a.sat+p.food*14,0,100); p.food=0; p.g=Math.min(p.g,0.45);
+        }
+        moveToward(a,def.speed); continue;
+      }
+    }
+    if (a.th>60){
+      const w=nearTile(a.x,a.y,T.WATER);
+      if (w){ a.tx=w.x; a.ty=w.y;
+        if (dist(a.x,a.y,w.x,w.y)<1.2) a.th=0;
+        else moveToward(a,def.speed);
+        continue;
+      }
+    }
+    // reproduce (density-capped)
+    if (a.sat>80 && a.cd<=0 && a.age>0.5){
+      let mate=null;
+      for (const o of animals){ if(o!==a&&o.kind===a.kind&&o.sat>80&&o.cd<=0&&dist(a.x,a.y,o.x,o.y)<3){mate=o;break;} }
+      const count=animals.filter(x=>x.kind===a.kind).length;
+      if (mate && count<70 && Math.random()<def.mate*0.12){
+        a.cd=300; mate.cd=300;
+        spawnAnimal(a.kind);
+        const baby=animals[animals.length-1]; baby.x=a.x; baby.y=a.y; baby.age=0; baby.sat=65;
+        log(def.ico+' مولود جديد!');
+      }
+    }
+    wander(a); moveToward(a,def.speed*0.6);
+  }
+
+  // humans
+  for (let i=humans.length-1;i>=0;i--){
+    const h=humans[i];
+    h.sat-=0.11; h.th+=0.1; h.cd=Math.max(0,h.cd-1);
+    if (h.sat<=0){ humans.splice(i,1); log('💀 مات إنسان من الجوع'); continue; }
+    if (h.sat<40){
+      if (village.food>0){
+        if (dist(h.x,h.y,village.cx,village.cy)<2){ village.food--; h.sat=clamp(h.sat+45,0,100); }
+        else { h.tx=village.cx; h.ty=village.cy; moveToward(h,1.6); }
+        continue;
+      }
+      const p=nearPlant(h.x,h.y,['berry']);
+      if (p){ h.tx=p.x+0.5; h.ty=p.y+0.5; h.task='eat';
+        if (dist(h.x,h.y,p.x+0.5,p.y+0.5)<0.8){ p.food=Math.max(0,p.food-2); h.sat=clamp(h.sat+45,0,100); }
+        moveToward(h,1.6); continue;
+      }
+      // desperate: graze on grass
+      const g2=nearPlant(h.x,h.y,['grass']);
+      if (g2){ h.tx=g2.x+0.5; h.ty=g2.y+0.5;
+        if (dist(h.x,h.y,g2.x+0.5,g2.y+0.5)<0.8){ g2.food=0; h.sat=clamp(h.sat+25,0,100); }
+        moveToward(h,1.6); continue;
+      }
+      // nothing edible nearby: stay near the village and keep looking
+      wander(h); moveToward(h,1.2); continue;
+    }
+    if (h.th>70){
+      const w=nearTile(h.x,h.y,T.WATER);
+      if (w){ h.tx=w.x; h.ty=w.y; if(dist(h.x,h.y,w.x,w.y)<1.2)h.th=0; else moveToward(h,1.6); continue; }
+    }
+    // tasks: carry wood home, chop, gather food, build
+    if (h.carry>0){
+      h.tx=village.cx; h.ty=village.cy;
+      if (dist(h.x,h.y,village.cx,village.cy)<1.5){
+        if (h.carryT==='wood') village.wood+=h.carry; else village.food+=h.carry;
+        h.carry=0; h.task='gather';
+      }
+      moveToward(h,1.4); continue;
+    }
+    // build a hut if enough wood
+    if (village.wood>=10){
+      // find free spot near village
+      for (let a2=0;a2<20;a2++){
+        const hx=Math.round(village.cx+rnd(-4,4)), hy=Math.round(village.cy+rnd(-4,4));
+        if (hx<1||hy<1||hx>=W-1||hy>=H-1||grid[hy][hx].t!==T.GRASS||plants.has(hy*W+hx)) continue;
+        if (village.huts.some(u=>Math.abs(u.x-hx)+Math.abs(u.y-hy)<2)) continue;
+        village.wood-=10; village.huts.push({x:hx,y:hy});
+        log('🛖 اتبنى كوخ جديد! القرية بتكبر');
+        milestone('hut1','🎉 أول كوخ في تاريخ العالم!');
+        if (village.huts.length>=5) milestone('village','🏘️ القرية أصبحت حقيقية!');
+        break;
+      }
+    }
+    // population growth
+    if (village.huts.length>0 && village.food>village.huts.length*4 && humans.length < village.huts.length*2 && tickCount%40===0){
+      const b=spawnHuman(village.huts[0].x, village.huts[0].y);
+      log('👶 طفل جديد في القرية!');
+      if (humans.length>=10) milestone('pop10','🧑‍🤝‍🧑 عدد السكان وصل ١٠!');
+    }
+    // gather
+    if (h.task==='gather' || h.task==='eat' || h.task==='chop'){
+      const p=nearPlant(h.x,h.y,['berry']);
+      const tr=nearTree(h.x,h.y);
+      if (p && (village.food < village.huts.length*3+4)){ h.tx=p.x+0.5; h.ty=p.y+0.5;
+        if (dist(h.x,h.y,p.x+0.5,p.y+0.5)<0.8 && p.food>0){ const take=Math.min(2,p.food); p.food-=take; h.carry+=take; h.carryT='food'; }
+        moveToward(h,1.4); continue;
+      }
+      if (tr){ h.tx=tr.x+0.5; h.ty=tr.y+0.5; h.task='chop';
+        if (dist(h.x,h.y,tr.x+0.5,tr.y+0.5)<1){ plants.delete(tr.y*W+tr.x); h.carry=5; h.carryT='wood'; }
+        moveToward(h,1.4); continue;
+      }
+    }
+    wander(h); moveToward(h,1.2);
+  }
+
+  // milestones
+  if (!milestones.wolves && animals.some(a=>a.kind==='wolf')) milestone('wolves','🐺 الذئاب ظهرت في العالم…');
+}
+
+function milestone(id,msg){ if(!milestones[id]){ milestones[id]=true; log(msg); } }
+
+// ---------- powers ----------
+function applyPower(wx,wy){
+  const x=Math.floor(wx), y=Math.floor(wy);
+  if (x<0||y<0||x>=W||y>=H) return;
+  const t=grid[y][x];
+  switch(selPower){
+    case 'grass': case 'berry': case 'tree': case 'flower': case 'cactus':
+      addPlant(x,y,selPower); break;
+    case 'rabbit': case 'deer': case 'wolf':
+      if (t.t===T.GRASS||t.t===T.SAND){ animals.push({kind:selPower,x:x+0.5,y:y+0.5,sat:80,th:20,age:1,cd:60,tx:x,ty:y,state:'wander'}); } break;
+    case 'human': if (t.t===T.GRASS||t.t===T.SAND) spawnHuman(x,y); break;
+    case 'raise':
+      t.t = t.t===T.DEEP?T.WATER : t.t===T.WATER?T.SAND : t.t===T.SAND?T.GRASS : t.t===T.GRASS?T.MOUNT : T.MOUNT;
+      if (plants.has(y*W+x) && (t.t===T.WATER||t.t===T.DEEP||t.t===T.MOUNT)) plants.delete(y*W+x);
+      break;
+    case 'lower':
+      t.t = t.t===T.MOUNT?T.GRASS : t.t===T.GRASS?T.SAND : t.t===T.SAND?T.WATER : T.DEEP;
+      if (plants.has(y*W+x) && (t.t===T.WATER||t.t===T.DEEP)) plants.delete(y*W+x);
+      break;
+    case 'rain':
+      rain = rain>0?0:600; // toggle ~2 min at 1x
+      document.querySelector('[data-p=rain]').classList.toggle('raining', rain>0);
+      log(rain>0?'🌧️ بدأ المطر':'☀️ المطر توقف');
+      break;
+  }
+}
+
+// ---------- log ----------
+function log(msg){
+  log_.push({msg, t:tickCount});
+  const box=document.getElementById('log');
+  const el=document.createElement('div');
+  el.className='logitem'; el.textContent=msg;
+  box.prepend(el);
+  while (box.children.length>8) box.removeChild(box.lastChild);
+}
+
+// ---------- save/load ----------
+function save(){
+  try {
+    const data={ grid:grid.map(r=>r.map(t=>[t.t,Math.round(t.m*100),Math.round((t.mb||0)*100)])),
+      plants:[...plants.values()], animals, humans, village, rain, tickCount, milestones };
+    localStorage.setItem('pocketworld', JSON.stringify(data));
+  } catch(e){}
+}
+function load(){
+  try {
+    const raw=localStorage.getItem('pocketworld'); if(!raw) return false;
+    const d=JSON.parse(raw);
+    grid=d.grid.map(r=>r.map(([t,m,mb])=>({t,m:m/100,mb:(mb||0)/100})));
+    plants=new Map(); for(const p of d.plants) plants.set(p.y*W+p.x,p);
+    animals=d.animals; humans=d.humans; village=d.village; rain=d.rain; tickCount=d.tickCount;
+    milestones=d.milestones||{}; log_=[];
+    return true;
+  } catch(e){ return false; }
+}
+
+// ---------- rendering & camera ----------
+function resize(){ canvas.width=innerWidth; canvas.height=innerHeight; }
+function screenToWorld(sx,sy){ return { x:(sx-cam.ox)/cam.z/TS, y:(sy-cam.oy)/cam.z/TS }; }
+
+function draw(){
+  ctx.fillStyle='#0e1420'; ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.save();
+  ctx.translate(cam.ox,cam.oy); ctx.scale(cam.z,cam.z);
+  const x0=clamp(Math.floor(-cam.ox/cam.z/TS)-1,0,W-1), x1=clamp(Math.ceil((canvas.width-cam.ox)/cam.z/TS)+1,0,W-1);
+  const y0=clamp(Math.floor(-cam.oy/cam.z/TS)-1,0,H-1), y1=clamp(Math.ceil((canvas.height-cam.oy)/cam.z/TS)+1,0,H-1);
+  for (let y=y0;y<=y1;y++) for (let x=x0;x<=x1;x++){
+    const t=grid[y][x];
+    ctx.fillStyle=TILECOL[t.t];
+    ctx.fillRect(x*TS,y*TS,TS+1,TS+1);
+    if (t.t===T.GRASS && t.m<0.25){ ctx.fillStyle='rgba(190,170,90,.25)'; ctx.fillRect(x*TS,y*TS,TS+1,TS+1); }
+  }
+  // rain overlay
+  if (rain>0 && tickCount%2===0){
+    ctx.strokeStyle='rgba(120,180,255,.35)'; ctx.lineWidth=1;
+    ctx.beginPath();
+    for (let i=0;i<40;i++){
+      const rx=rnd(0,canvas.width/cam.z), ry=rnd(0,canvas.height/cam.z);
+      ctx.moveTo(rx,ry); ctx.lineTo(rx-3,ry+9);
+    }
+    ctx.stroke();
+  }
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  // plants
+  for (const p of plants.values()){
+    const s=clamp(8+p.g*14,8,20);
+    ctx.font=s+'px serif';
+    ctx.fillText(PLANT_ICO[p.type], (p.x+0.5)*TS, (p.y+0.55)*TS);
+  }
+  // huts + village center
+  for (const h of village.huts){ ctx.font='20px serif'; ctx.fillText('🛖',(h.x+0.5)*TS,(h.y+0.55)*TS); }
+  if (village.found){ ctx.font='16px serif'; ctx.fillText('🔥',(village.cx+0.5)*TS,(village.cy+0.5)*TS); }
+  // animals
+  for (const a of animals){ ctx.font='15px serif'; ctx.fillText(ANIMAL_DEF[a.kind].ico, a.x*TS, a.y*TS); }
+  // humans
+  for (const h of humans){ ctx.font='16px serif'; ctx.fillText(h.carry>0?'🧍‍♂️':'🧍', h.x*TS, h.y*TS); }
+  ctx.restore();
+}
+
+// ---------- input ----------
+let drag=null, pinch=null;
+function setupInput(){
+  canvas.addEventListener('pointerdown', e=>{
+    canvas.setPointerCapture(e.pointerId);
+    drag={x:e.clientX,y:e.clientY,moved:false,id:e.pointerId};
+  });
+  canvas.addEventListener('pointermove', e=>{
+    if (pinch){ // two-finger zoom
+      const o=pinch.other;
+      if (drag && e.pointerId===drag.id){ drag.x=e.clientX; drag.y=e.clientY; }
+      if (o && e.pointerId===o.id){ o.x=e.clientX; o.y=e.clientY; }
+      const d1=dist(drag.x,drag.y,pinch.startOther.x,pinch.startOther.y), d0=dist(pinch.startDrag.x,pinch.startDrag.y,pinch.startOther.x,pinch.startOther.y);
+      if (d0>0) zoomAt((drag.x+pinch.startOther.x)/2,(drag.y+pinch.startOther.y)/2, pinch.z0*d1/d0);
+      return;
+    }
+    if (!drag || e.pointerId!==drag.id) return;
+    const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+    if (Math.abs(dx)+Math.abs(dy)>4) drag.moved=true;
+    cam.ox+=dx; cam.oy+=dy; drag.x=e.clientX; drag.y=e.clientY;
+  });
+  canvas.addEventListener('pointerup', e=>{
+    if (drag && e.pointerId===drag.id){
+      if (!drag.moved && selPower && selPower!=='rain'){
+        const w=screenToWorld(e.clientX,e.clientY); applyPower(w.x,w.y);
+      }
+      if (pinch){ pinch=null; }
+      drag=null;
+    }
+  });
+  canvas.addEventListener('wheel', e=>{
+    e.preventDefault();
+    zoomAt(e.clientX,e.clientY, cam.z * (e.deltaY<0?1.12:0.89));
+  }, {passive:false});
+  canvas.addEventListener('touchstart', e=>{
+    if (e.touches.length===2){
+      const [a,b]=e.touches;
+      drag={id:a.identifier,x:a.clientX,y:a.clientY,moved:true};
+      pinch={ z0:cam.z, startDrag:{x:a.clientX,y:a.clientY}, startOther:{x:b.clientX,y:b.clientY}, other:{id:b.identifier,x:b.clientX,y:b.clientY} };
+    }
+  }, {passive:true});
+  function zoomAt(sx,sy,nz){
+    nz=clamp(nz,0.4,3.5);
+    const w=screenToWorld(sx,sy);
+    cam.z=nz; cam.ox=sx-w.x*nz*TS; cam.oy=sy-w.y*nz*TS;
+  }
+  window.__zoomAt = zoomAt;
+}
+
+// ---------- main loop ----------
+let last=0, acc=0;
+function frame(ts){
+  requestAnimationFrame(frame);
+  if (!started) return;
+  const dt=Math.min(0.1,(ts-last)/1000); last=ts;
+  if (speed>0){
+    acc+=dt*speed;
+    while (acc>0.18){ acc-=0.18; simTick(); }
+  }
+  draw();
+  if (tickCount%20===0) updateHUD();
+}
+function updateHUD(){
+  document.getElementById('sHum').textContent=humans.length;
+  document.getElementById('sRab').textContent=animals.filter(a=>a.kind==='rabbit').length;
+  document.getElementById('sDeer').textContent=animals.filter(a=>a.kind==='deer').length;
+  document.getElementById('sWolf').textContent=animals.filter(a=>a.kind==='wolf').length;
+  document.getElementById('sTree').textContent=[...plants.values()].filter(p=>p.type==='tree').length;
+  document.getElementById('sWood').textContent=village.wood;
+  document.getElementById('sFood').textContent=village.food;
+  document.getElementById('sHut').textContent=village.huts.length;
+}
+
+function startGame(fresh){
+  if (fresh || !load()) genWorld();
+  started=true;
+  document.getElementById('menu').classList.add('hidden');
+  document.getElementById('topbar').classList.remove('hidden');
+  document.getElementById('toolbar').classList.remove('hidden');
+  document.getElementById('newWorldBtn').classList.remove('hidden');
+  // center camera on island
+  cam.z = clamp(Math.min(canvas.width,canvas.height)/(W*TS)*1.15, 0.4, 1.2);
+  cam.ox = canvas.width/2 - W*TS*cam.z/2;
+  cam.oy = canvas.height/2 - H*TS*cam.z/2;
+  updateHUD();
+}
+
+window.addEventListener('load', ()=>{
+  canvas=document.getElementById('c'); ctx=canvas.getContext('2d');
+  cam={ox:0,oy:0,z:1}; speed=1; selPower=null; resize();
+  window.addEventListener('resize', resize);
+  setupInput();
+  document.getElementById('playBtn').onclick=()=>startGame(false);
+  document.getElementById('helpBtn').onclick=()=>document.getElementById('helpBox').classList.toggle('hidden');
+  document.getElementById('newWorldBtn').onclick=()=>{ if(confirm('تبدأ عالم جديد من الصفر؟')){ localStorage.removeItem('pocketworld'); genWorld(); draw(); updateHUD(); } };
+  document.getElementById('spd0').onclick=()=>setSpeed(0);
+  document.getElementById('spd1').onclick=()=>setSpeed(1);
+  document.getElementById('spd3').onclick=()=>setSpeed(3);
+  function setSpeed(s){ speed=s; document.querySelectorAll('.spd').forEach(b=>b.classList.remove('active'));
+    document.getElementById(s===0?'spd0':s===1?'spd1':'spd3').classList.add('active'); }
+  document.querySelectorAll('.tool').forEach(b=>{
+    b.onclick=()=>{
+      const p=b.dataset.p;
+      if (p==='rain'){ applyPower(0,0); return; }
+      selPower = selPower===p?null:p;
+      document.querySelectorAll('.tool').forEach(x=>x.classList.toggle('sel', x.dataset.p===selPower));
+    };
+  });
+  setInterval(()=>{ if(started) save(); }, 20000);
+  window.addEventListener('beforeunload', ()=>{ if(started) save(); });
+  requestAnimationFrame(t=>{ last=t; frame(t); });
+  window.__pw = { startGame, applyPower, simTick, get state(){ return {humans,animals,village,plants,tickCount}; } };
+});
+
+</script>
+</body>
+</html>
